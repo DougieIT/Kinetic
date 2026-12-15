@@ -1,0 +1,15 @@
+@startuml
+class User {
+    - id: int
+    - name: String
+    + login(): void
+}
+
+class Post {
+    - id: int
+    - content: String
+    + publish(): void
+}
+
+User "1" --> "*" Post: creates
+@enduml

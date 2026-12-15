@@ -5,30 +5,31 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.Button
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import com.google.android.material.snackbar.Snackbar
+import com.specknet.pdiotapp.authentication.LoginActivity
 import com.specknet.pdiotapp.bluetooth.BluetoothSpeckService
-import com.specknet.pdiotapp.bluetooth.ConnectingActivity
-import com.specknet.pdiotapp.live.LiveDataActivity
 import com.specknet.pdiotapp.onboarding.OnBoardingActivity
 import com.specknet.pdiotapp.utils.Constants
 import com.specknet.pdiotapp.utils.Utils
-import kotlinx.android.synthetic.main.activity_main.*
+import kotlinx.android.synthetic.main.activity_main.coordinatorLayout
 
 class MainActivity : AppCompatActivity() {
 
     // buttons and textviews
     lateinit var liveProcessingButton: Button
     lateinit var pairingButton: Button
+    lateinit var currentUserTxt: TextView
 
     // permissions
     lateinit var permissionAlertDialog: AlertDialog.Builder
@@ -44,30 +45,20 @@ class MainActivity : AppCompatActivity() {
     // broadcast receiver
     val filter = IntentFilter()
 
-    var isUserFirstTime = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // check whether the onboarding screen should be shown
-        val sharedPreferences = getSharedPreferences(Constants.PREFERENCES_FILE, Context.MODE_PRIVATE)
-        if (sharedPreferences.contains(Constants.PREF_USER_FIRST_TIME)) {
-            isUserFirstTime = false
-        }
-        else {
-            isUserFirstTime = true
-            sharedPreferences.edit().putBoolean(Constants.PREF_USER_FIRST_TIME, false).apply()
-            val introIntent = Intent(this, OnBoardingActivity::class.java)
-            startActivity(introIntent)
-        }
+        Log.d("UI FLOW:", "MAIN")
 
-        liveProcessingButton = findViewById(R.id.live_button)
-        pairingButton = findViewById(R.id.ble_button)
+        val loginIntent = Intent(this, LoginActivity::class.java)
+        startActivity(loginIntent)
+
+
+
 
         permissionAlertDialog = AlertDialog.Builder(this)
 
-        setupClickListeners()
 
         setupPermissions()
 
@@ -79,18 +70,7 @@ class MainActivity : AppCompatActivity() {
 
     }
 
-    fun setupClickListeners() {
-        liveProcessingButton.setOnClickListener {
-            val intent = Intent(this, LiveDataActivity::class.java)
-            startActivity(intent)
-        }
 
-        pairingButton.setOnClickListener {
-            val intent = Intent(this, ConnectingActivity::class.java)
-            startActivity(intent)
-        }
-
-    }
 
     fun setupPermissions() {
         // BLE permissions
@@ -291,5 +271,7 @@ class MainActivity : AppCompatActivity() {
 
         return super.onOptionsItemSelected(item)
     }
+
+
 
 }

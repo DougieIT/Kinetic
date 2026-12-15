@@ -39,16 +39,23 @@ import java.util.Locale
 class LiveDataActivity : AppCompatActivity() {
     private val MAX_DATA_SET_SIZE = 200
 
-    // **1. Define Normalization Constants**
-    // Mean values from training
-    private val MEAN_X = -0.03325532f
-    private val MEAN_Y = -0.59998163f
-    private val MEAN_Z = 0.03538302f
+    // **1. Define Normalization Constants using a Data Class**
+    data class NormalizationParams(
+        val mean: FloatArray,
+        val std: FloatArray
+    )
 
-    // Standard deviation values from training
-    private val STD_X = 0.45624453f
-    private val STD_Y = 0.54131043f
-    private val STD_Z = 0.51403646f
+    // Existing normalization parameters for TRY_2.tflite
+    private val normalizationParamsTRY2 = NormalizationParams(
+        mean = floatArrayOf(-0.03325532f, -0.59998163f, 0.03538302f),
+        std = floatArrayOf(0.45624453f, 0.54131043f, 0.51403646f)
+    )
+
+    // New normalization parameters for TRY_3.tflite
+    private val normalizationParamsTRY3 = NormalizationParams(
+        mean = floatArrayOf(-0.06434685f, -0.44510961f, 0.06297908f),
+        std = floatArrayOf(0.50625266f, 0.48976289f, 0.59320394f)
+    )
 
     // Global graph variables
     lateinit var dataSet_res_accel_x: LineDataSet
@@ -71,6 +78,8 @@ class LiveDataActivity : AppCompatActivity() {
     lateinit var wakefulTextView: TextView
     lateinit var physicalTextView: TextView
     lateinit var socialTextView: TextView
+    // **New TextView for TRY_3.tflite model**
+//    lateinit var physicalTextViewNew: TextView
 
     // Global broadcast receiver so we can unregister it
     lateinit var respeckLiveUpdateReceiver: BroadcastReceiver
@@ -87,6 +96,8 @@ class LiveDataActivity : AppCompatActivity() {
     lateinit var wakefulModel: Interpreter
     lateinit var physicalModel: Interpreter
     lateinit var socialModel: Interpreter
+    // **New Interpreter for TRY_3.tflite**
+    lateinit var physicalModelNew: Interpreter
 
     val noToString: Map<Int, String> = mapOf(
         0 to "ascending",
@@ -107,6 +118,8 @@ class LiveDataActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_live_data)
+        Log.d("UI FLOW:", "LIVE DATA")
+
 
         val db = AppDatabase.getDatabase(applicationContext)
         historyManager = db.activityHistoryManager()
@@ -119,6 +132,8 @@ class LiveDataActivity : AppCompatActivity() {
         socialTextView = findViewById(R.id.socialTextView)
         physicalTextView = findViewById(R.id.physicalTextView)
         wakefulTextView = findViewById(R.id.wakefulTextView)
+        // **Initialize the new TextView**
+//        physicalTextViewNew = findViewById(R.id.physicalTextView)
         setupCharts()
 
         Log.d("Preload tensor", "got here")
@@ -126,15 +141,17 @@ class LiveDataActivity : AppCompatActivity() {
             wakefulModel = Interpreter(loadModelFile("TRY_2.tflite"))
             physicalModel = Interpreter(loadModelFile("TRY_2.tflite"))
             socialModel = Interpreter(loadModelFile("TRY_2.tflite"))
+            // **Load the new physical model**
         } catch (e: IOException) {
             Log.e("ModelError", "Error loading models", e)
         }
         Log.d("Postload tensor", "got here")
 
-        val modelToTextBox: Map<Interpreter?, TextView> = mapOf(
-            wakefulModel to wakefulTextView,
-            physicalModel to physicalTextView,
-            socialModel to socialTextView
+        // **2. Update the modelToTextBox map to include the new model and its normalization parameters**
+        val modelToTextBox: Map<Interpreter, Pair<TextView, NormalizationParams>> = mapOf(
+            wakefulModel to Pair(wakefulTextView, normalizationParamsTRY2),
+            physicalModel to Pair(physicalTextView, normalizationParamsTRY2),
+            socialModel to Pair(socialTextView, normalizationParamsTRY2),
         )
 
         val windowSize = 50  // Adjust based on model requirements
@@ -154,50 +171,49 @@ class LiveDataActivity : AppCompatActivity() {
         return fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength)
     }
 
-    // **2. Implement a Normalization Function**
-    private fun normalize(x: Float, y: Float, z: Float): FloatArray {
-        val normalizedX = (x - MEAN_X) / STD_X
-        val normalizedY = (y - MEAN_Y) / STD_Y
-        val normalizedZ = (z - MEAN_Z) / STD_Z
+    // **3. Modify the Normalization Function to accept dynamic parameters**
+    private fun normalize(
+        x: Float,
+        y: Float,
+        z: Float,
+        params: NormalizationParams
+    ): FloatArray {
+        val normalizedX = (x - params.mean[0]) / params.std[0]
+        val normalizedY = (y - params.mean[1]) / params.std[1]
+        val normalizedZ = (z - params.mean[2]) / params.std[2]
         return floatArrayOf(normalizedX, normalizedY, normalizedZ)
     }
 
-    fun runModel(interpreter: Interpreter?, sensorData: Array<FloatArray>): String {
-        // **3. Ensure Correct Input Shape**
-        // The model expects input shape: [batch_size, window_size, channels]
-        // Here, batch_size = 1
-        val sensorDataShaped = arrayOf(sensorData) // Shape: [1, window_size, 3]
+    // **4. Update the runModel function to accept normalization parameters**
+    fun runModel(
+        interpreter: Interpreter,
+        sensorData: Array<FloatArray>,
+        params: NormalizationParams
+    ): String {
+        // Normalize the sensor data
+        val normalizedData = sensorData.map { (x, y, z) ->
+            normalize(x, y, z, params)
+        }.toTypedArray()
+
+        val sensorDataShaped = arrayOf(normalizedData) // Shape: [1, window_size, 3]
 
         Log.d("tensor shape", "${sensorDataShaped.size}, ${sensorDataShaped[0].size}, ${sensorDataShaped[0][0].size}")
         Log.d("Running model", "Running model")
 
         val outputArray = Array(1) { FloatArray(11) } // Adjusted to match [1, 11]
-        interpreter?.run(sensorDataShaped, outputArray)
+        interpreter.run(sensorDataShaped, outputArray)
 
         val outNo = outputArray[0].indices.maxByOrNull { outputArray[0][it] } ?: -1
         val classification = noToString[outNo] ?: "Invalid activity number"
 
-        // **Note:** The original runModel function inserts an empty activity log.
-        // This might be redundant as the caller also inserts a log with the actual classification.
-        // You may want to remove or adjust this based on your requirements.
-
-        // Remove or comment out the following block if redundant:
-        /*
-        GlobalScope.launch(Dispatchers.IO) {
-            val dateFormat = SimpleDateFormat("dd-MM-yyyy HH:mm:ss", Locale.getDefault())
-            val timestamp = dateFormat.format(Date())
-            historyManager.insert(ActivityLog(userEmail = user_email, activity = "", timeStamp = timestamp))
-        }
-        */
-
         return classification
     }
 
-    fun respeckListener(windowSize: Int, modelViewMap: Map<Interpreter?, TextView>) {
+    fun respeckListener(windowSize: Int, modelViewMap: Map<Interpreter, Pair<TextView, NormalizationParams>>) {
         // Set up the broadcast receiver
         var lastExecutionTime = 0L
         respeckLiveUpdateReceiver = object : BroadcastReceiver() {
-            val sensorDataBuffer = ArrayList<FloatArray>() // To store normalized sensor readings
+            val sensorDataBuffer = ArrayList<FloatArray>() // To store raw sensor readings
 
             override fun onReceive(context: Context, intent: Intent) {
                 Log.d("receives data", "receives data")
@@ -210,15 +226,11 @@ class LiveDataActivity : AppCompatActivity() {
                     val y = liveData.accelY
                     val z = liveData.accelZ
 
-                    // **4. Normalize the sensor data**
-                    val normalizedReading = normalize(x, y, z)
-
-                    // Add normalized data to the buffer
-                    sensorDataBuffer.add(normalizedReading)
+                    // Add raw data to the buffer
+                    sensorDataBuffer.add(floatArrayOf(x, y, z))
                     Log.d("sensorDataBuffer", sensorDataBuffer.toString())
                     if (sensorDataBuffer.size > windowSize) {
                         Log.d("removing data", "removing data")
-                        // **Change from removeFirst() to removeAt(0) for compatibility**
                         sensorDataBuffer.removeAt(0)
                     }
                     Log.d("window size", sensorDataBuffer.size.toString())
@@ -229,11 +241,13 @@ class LiveDataActivity : AppCompatActivity() {
                             lastExecutionTime = currentTime
                             runOnUiThread {
                                 Log.d("UI thread", "UI Thread")
-                                // Prepare the input data with normalized values
-                                val inputData = arrayOf(sensorDataBuffer.toTypedArray()) // Shape: [1, window_size, 3]
-                                // Run the model for each interpreter and update the corresponding TextView
-                                modelViewMap.forEach { (model, textbox) ->
-                                    val modelOutput = runModel(model, inputData)
+                                // Prepare the input data
+                                val inputData = sensorDataBuffer.toTypedArray() // Shape: [window_size, 3]
+
+                                // Run each model with its corresponding normalization parameters
+                                modelViewMap.forEach { (model, pair) ->
+                                    val (textbox, params) = pair
+                                    val modelOutput = runModel(model, arrayOf(*inputData), params)
                                     textbox.text = modelOutput
                                     GlobalScope.launch(Dispatchers.IO) {
                                         val dateFormat = SimpleDateFormat("dd-MM-yyyy HH:mm:ss", Locale.getDefault())
@@ -297,7 +311,8 @@ class LiveDataActivity : AppCompatActivity() {
 
                     // **Optional: Normalize the sensor data if needed**
                     // If Thingy data is also used with the model, normalize it similarly
-                    val normalizedReading = normalize(x, y, z)
+                    // For demonstration, assuming Thingy data uses TRY_2 normalization
+                    val normalizedReading = normalize(x, y, z, normalizationParamsTRY2)
 
                     time += 1
                     updateGraph("thingy", x, y, z) // Visualizing raw data
