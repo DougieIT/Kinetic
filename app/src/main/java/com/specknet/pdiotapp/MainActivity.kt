@@ -163,13 +163,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        val simpleIntent = Intent(this, BluetoothSpeckService::class.java)
-        this.stopService(simpleIntent)
-        System.exit(0)
-    }
-
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,

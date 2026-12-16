@@ -7,24 +7,20 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.google.firebase.FirebaseApp
+import com.google.android.gms.tasks.Task
+import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.DatabaseReference
-import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.database.ValueEventListener
 import com.specknet.pdiotapp.R
 import com.specknet.pdiotapp.SelectionActivity
+import com.specknet.pdiotapp.classification.MonitoringSession
 
 class LoginActivity : AppCompatActivity() {
     private lateinit var username: EditText
     private lateinit var password: EditText
     private lateinit var mAuth: FirebaseAuth
     private lateinit var signUpButton: Button
-
-
+    private lateinit var signInButton: Button
+    private var pendingLogin: Task<AuthResult>? = null
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,18 +32,18 @@ class LoginActivity : AppCompatActivity() {
 
         mAuth = FirebaseAuth.getInstance()
 
-        // Check if the user is already logged in
+        @Suppress("UNCHECKED_CAST")
+        pendingLogin = lastCustomNonConfigurationInstance as? Task<AuthResult>
 
 
         // Initialize UI elements
-        val signInButton: Button = findViewById(R.id.loginButton)
+        signInButton = findViewById(R.id.loginButton)
         //  val resetText: TextView = findViewById(R.id.textView_reset)
         //  val signUp: TextView = findViewById(R.id.)
         username = findViewById(R.id.emailTxtBox)
         password = findViewById(R.id.passwordTextBox)
 
 
-        var user : FirebaseUser?= null
         signInButton.setOnClickListener {
             val email = username.text.toString().trim()
             val pwd = password.text.toString().trim()
@@ -57,10 +53,10 @@ class LoginActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            user = signIn(email, pwd)
-            updateUI(user)
+            if (pendingLogin != null) return@setOnClickListener
+            pendingLogin = mAuth.signInWithEmailAndPassword(email, pwd)
+            observeLogin()
         }
-        checkFirebaseConnection()
 
         // Sign up button listener
         signUpButton = findViewById(R.id.signUpButton)
@@ -71,93 +67,36 @@ class LoginActivity : AppCompatActivity() {
 
     }
 
-    private fun signIn(email: String, password: String) : FirebaseUser?{
-        FirebaseApp.initializeApp(this)
-      //  val database: DatabaseReference = FirebaseDatabase.getInstance("https://pdiot-j1-default-rtdb.europe-west1.firebasedatabase.app/").getReference()
-        val auth = FirebaseAuth.getInstance()
+    // Firebase removes Activity-bound listeners on stop. Reattach to the same
+    // task on return, including after a configuration change.
+    override fun onRetainCustomNonConfigurationInstance() = pendingLogin
 
-        auth.signInWithEmailAndPassword(email, password)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    // Sign-in success
-                    Log.d("FirebaseAuth", "signInWithEmail:success")
-                    val intent = Intent(this, SelectionActivity::class.java)
-                    intent.putExtra("user_email", FirebaseAuth.getInstance().toString())
-                    startActivity(intent)
-                    //finish()
-
-                    // You can use `user` to access user-specific information
-                } else {
-                    // Sign-in failure
-                    Log.e("FirebaseAuth", "signInWithEmail:failure", task.exception)
-                }
-            }
-
-        val user = FirebaseAuth.getInstance().currentUser
-        //updateUI(user)
-        return user
+    override fun onStart() {
+        super.onStart()
+        observeLogin()
     }
 
-    private fun updateUI(user: FirebaseUser?) {
-        Log.d("updateUII", user.toString())
-        if (user != null) {
-            // User is logged in, navigate to main page
-            startActivity(Intent(this, SelectionActivity::class.java))
-            finish()
-        } else {
-            // User not logged in, clear input fields
-            username.setText("")
-            password.setText("")
-        }
-    }
-
-    fun checkFirebaseConnection() {
-        FirebaseApp.initializeApp(this)
-        val database: DatabaseReference = FirebaseDatabase.getInstance("https://pdiot-j1-default-rtdb.europe-west1.firebasedatabase.app/").getReference()
-
-        val auth = FirebaseAuth.getInstance()
-        val email = "user@pdiot.com"
-        val password = "pass123"
-        auth.signInWithEmailAndPassword(email, password)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    // Sign-in success
-                    Log.d("FirebaseAuth", "signInWithEmail:success")
-                    auth.currentUser
-                    // You can use `user` to access user-specific information
-                } else {
-                    // Sign-in failure
-                    Log.e("FirebaseAuth", "signInWithEmail:failure", task.exception)
-                }
-            }
-
-        val user = FirebaseAuth.getInstance().currentUser
-        if (user == null) {
-            Log.e("FirebaseConnection", "User not authenticated. Please sign in first.")
-            return
-        }
-        // Write a test value to check connection
-        database.setValue("Testing Connection").addOnCompleteListener { task ->
-            if (task.isSuccessful) {
-                Log.d("FirebaseConnection", "Data write successful. Connected to Firebase!")
+    private fun observeLogin() {
+        val login = pendingLogin ?: return
+        signInButton.isEnabled = false
+        signUpButton.isEnabled = false
+        login.addOnCompleteListener(this) { task ->
+            if (pendingLogin !== task || isFinishing || isDestroyed) return@addOnCompleteListener
+            pendingLogin = null
+            val user = if (task.isSuccessful) task.result.user else null
+            if (user != null) {
+                user.email?.let { MonitoringSession.start(user.uid, it) }
+                startActivity(Intent(this, SelectionActivity::class.java).apply {
+                    putExtra("user_email", user.email)
+                })
+                finish()
             } else {
-                Log.e("FirebaseConnection", "Failed to write data. Check your Firebase connection.")
+                Log.e("FirebaseAuth", "signInWithEmail:failure", task.exception)
+                username.setText("")
+                password.setText("")
+                signInButton.isEnabled = true
+                signUpButton.isEnabled = true
             }
         }
-
-        // Read back the test value to confirm
-        database.addListenerForSingleValueEvent(object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                if (snapshot.exists()) {
-                    Log.d("FirebaseConnection", "Data read successful. Connected to Firebase!")
-                } else {
-                    Log.e("FirebaseConnection", "Data read failed. Check your Firebase connection.")
-                }
-            }
-
-            override fun onCancelled(error: DatabaseError) {
-                Log.e("FirebaseConnection", "Error: ${error.message}")
-            }
-        })
     }
 }

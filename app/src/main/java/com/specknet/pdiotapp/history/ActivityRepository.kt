@@ -6,7 +6,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class ActivityRepository(
+class ActivityRepository @JvmOverloads constructor(
     private val historyManager: ActivityHistoryManager,
     private val now: () -> Date = { Date() }
 ) {

@@ -209,6 +209,8 @@ class RESpeckPacketHandler(val speckService: BluetoothSpeckService) {
                 writeToCsv(newRESpeckLiveData, useIMU)
             }
 
+            speckService.onSensorReading(x, y, z)
+
             // Send live broadcast intent
             val liveDataIntent = Intent(Constants.ACTION_RESPECK_LIVE_BROADCAST)
             liveDataIntent.putExtra(Constants.RESPECK_LIVE_DATA, newRESpeckLiveData)

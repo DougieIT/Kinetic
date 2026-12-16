@@ -2,7 +2,7 @@ package com.specknet.pdiotapp.classification
 
 import java.util.ArrayDeque
 
-/** Owned by one receiver thread. Only snapshots should cross threads. */
+/** Serialize access to the window. Pass only snapshots to inference. */
 class SensorWindow(private val capacity: Int) {
     init {
         require(capacity > 0) { "Window capacity must be positive" }

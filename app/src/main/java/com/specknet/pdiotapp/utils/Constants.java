@@ -61,6 +61,9 @@ public class Constants {
     public static final String RESPECK_IMU_DATA_DIRECTORY_NAME = "/RESpeck-IMU/";
     public static final long NUMBER_OF_MILLIS_IN_A_DAY = 1000 * 60 * 60 * 24;
     public static final String RESPECK_LIVE_DATA = "respeck_live_data";
+    public static final String ACTION_ACTIVITY_PREDICTION = "com.specknet.pdiotapp.ACTIVITY_PREDICTION";
+    public static final String PREDICTIONS = "predictions";
+    public static final String PREDICTION_SESSION = "prediction_session";
     public static final String ACTION_RESPECK_LIVE_BROADCAST =
             "com.specknet.respeck.RESPECK_LIVE_BROADCAST";
     public static final float MINUTES_FOR_MEDIAN_CALC = 500;

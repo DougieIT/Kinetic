@@ -2,12 +2,44 @@ package com.specknet.pdiotapp.history
 
 import com.specknet.pdiotapp.database.ActivityHistoryManager
 import com.specknet.pdiotapp.database.ActivityLog
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
 
 class ActivityRepositoryTest {
+    @Test
+    fun recorderDrainsAcceptedWriteAndRejectsNewWritesDuringShutdown() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val saved = CompletableDeferred<ActivityLog>()
+        val dao = object : ActivityHistoryManager by RecordingDao() {
+            override suspend fun insert(element: ActivityLog) {
+                started.complete(Unit)
+                release.await()
+                saved.complete(element)
+            }
+        }
+        val recorder = PredictionRecorder(ActivityRepository(dao))
+        try {
+            assertTrue(recorder.record("a@example.com", "running"))
+            withTimeout(5000) { started.await() }
+            recorder.close()
+            assertFalse(recorder.record("a@example.com", "walking"))
+            release.complete(Unit)
+            val entry = withTimeout(5000) { saved.await() }
+            assertEquals("a@example.com", entry.userEmail)
+            assertEquals("running", entry.activity)
+        } finally {
+            release.complete(Unit)
+            recorder.close()
+        }
+    }
+
     @Test
     fun recordsEachPredictionWithTheOriginalUserAndLocalTimestamp() = runBlocking {
         val dao = RecordingDao()
