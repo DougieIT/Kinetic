@@ -25,14 +25,8 @@ import com.github.mikephil.charting.utils.ColorTemplate
 import com.google.android.material.textfield.TextInputEditText
 import com.specknet.pdiotapp.R
 import com.specknet.pdiotapp.database.ActivityHistoryManager
-import com.specknet.pdiotapp.database.ActivityLog
 import com.specknet.pdiotapp.database.AppDatabase
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import kotlin.random.Random
 
 class ViewHistoryActivity : AppCompatActivity() {
 
@@ -44,6 +38,7 @@ class ViewHistoryActivity : AppCompatActivity() {
     private var calendarPopup: PopupWindow? = null
     private lateinit var database: AppDatabase
     private lateinit var activityHistoryManager: ActivityHistoryManager
+    private lateinit var activityRepository: ActivityRepository
     private var selectedActivity: String = ""
     private var selectedDate: String = ""
 
@@ -97,6 +92,7 @@ class ViewHistoryActivity : AppCompatActivity() {
 
         database = AppDatabase.getDatabase(this)
         activityHistoryManager = database.activityHistoryManager()
+        activityRepository = ActivityRepository(activityHistoryManager)
 
         // Handle calendar visibility toggle
         showCalendarButton.setOnClickListener {
@@ -112,14 +108,17 @@ class ViewHistoryActivity : AppCompatActivity() {
         showCalendarButton.setOnClickListener {
             showCalendarPopup()
         }
-        generateSyntheticDataWithTrend()
+        insertSyntheticData()
         insertSampleData()
     }
 
     private fun insertSampleData() {
         lifecycleScope.launch {
             try {
-                activityHistoryManager.insertSampleData()
+                for (log in DemoActivityData.sampleRecords()) {
+                    Log.d("Inserting data", "into database")
+                    activityHistoryManager.insert(log)
+                }
                 Log.d("Database", "Sample data inserted successfully")
                 Toast.makeText(this@ViewHistoryActivity, "Sample data inserted", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
@@ -266,27 +265,11 @@ class ViewHistoryActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val email = "user@pdiot.com"
             Log.d("DATABASE QUERY", activity)
-            val display_data = activityHistoryManager.getUserActivityOnDate(email, date, activity)
+            val display_data = activityRepository.getPredictionsOnDate(email, date, activity)
 
-            val intervalCounts = MutableList(48) { 0 }
-            val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-
-            for (log in display_data) {
-                val dateTime = LocalDateTime.parse(log.timeStamp, formatter)
-                val hour = dateTime.hour
-                val minute = if (dateTime.minute >= 30) 1 else 0
-                val intervalIndex = hour * 2 + minute
-                intervalCounts[intervalIndex]++
-            }
-
-            // Find the peak value in intervalCounts for normalization
-            val maxY = intervalCounts.maxOrNull() ?: 1 // Avoid division by zero
-
-            // Refresh LineChart
-            val lineEntries = mutableListOf<com.github.mikephil.charting.data.Entry>()
-            for (i in intervalCounts.indices) {
-                val normalizedValue = (intervalCounts[i].toFloat() / maxY) * 100 // Normalize to percentage
-                lineEntries.add(com.github.mikephil.charting.data.Entry(i.toFloat(), normalizedValue))
+            val percentages = ActivityAnalyser.halfHourPercentagesOfPeak(display_data)
+            val lineEntries = percentages.mapIndexed { index, percentage ->
+                com.github.mikephil.charting.data.Entry(index.toFloat(), percentage)
             }
 
             val lineDataSet = LineDataSet(lineEntries, "")
@@ -346,12 +329,9 @@ class ViewHistoryActivity : AppCompatActivity() {
     private fun piChartData(date:String) {
         lifecycleScope.launch {
             val email = "user@pdiot.com"
-            val display_data = activityHistoryManager.getAllDataOnDate(email, date)
+            val display_data = activityRepository.getPredictionsOnDate(email, date)
 
-            val activityCounts = mutableMapOf<String, Int>()
-            for (log in display_data) {
-                activityCounts[log.activity] = activityCounts.getOrDefault(log.activity, 0) + 1
-            }
+            val activityCounts = ActivityAnalyser.activityCounts(display_data)
 
             val pieEntries = mutableListOf<com.github.mikephil.charting.data.PieEntry>()
             for ((activity, count) in activityCounts) {
@@ -381,69 +361,9 @@ class ViewHistoryActivity : AppCompatActivity() {
 
 
     @RequiresApi(Build.VERSION_CODES.O)
-    private fun generateSyntheticDataWithTrend() {
-        val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-        val activity = "sitting/ Standing"
-
-        // Define the date (17th of the current month and year)
-        val currentDate = LocalDate.now()
-        val date = LocalDate.of(currentDate.year, currentDate.month, 17)
-
-        // Start and end times for the data generation (9 AM to 5 PM)
-        val startTime = LocalDateTime.of(date, LocalTime.of(9, 0))  // 09:00 AM
-        val endTime = LocalDateTime.of(date, LocalTime.of(17, 0))   // 05:00 PM
-
-        // Measurement interval in seconds
-        val intervalSeconds = 10L // Every 10 seconds
-
-        // Total duration in seconds
-        val totalDurationSeconds = java.time.Duration.between(startTime, endTime).seconds
-
-        // List to hold timestamps
-        val timestamps = mutableListOf<LocalDateTime>()
-        var currentTimestamp = startTime
-
-        // Generate timestamps from 9 AM to 5 PM at 10-second intervals
-        while (currentTimestamp.isBefore(endTime) || currentTimestamp.isEqual(endTime)) {
-            timestamps.add(currentTimestamp)
-            currentTimestamp = currentTimestamp.plusSeconds(intervalSeconds)
-        }
-
-        // Insert data into the database
+    private fun insertSyntheticData() {
         lifecycleScope.launch {
-            val dataToInsert = mutableListOf<ActivityLog>()
-
-            for (timestamp in timestamps) {
-                // Calculate the time elapsed since start time in seconds
-                val elapsedSeconds = java.time.Duration.between(startTime, timestamp).seconds
-
-                // Calculate the time fraction relative to the total duration
-                val timeFraction = elapsedSeconds.toDouble() / totalDurationSeconds.toDouble()
-
-                // Shift the distribution to peak around 75% of the duration
-                val targetFraction = 1 // Peak at 75%
-                val distanceFromTarget = kotlin.math.abs(timeFraction - targetFraction)
-                val probability = 1 - distanceFromTarget // Higher probability near the targetFraction
-
-                // Ensure the probability is in the range [0, 1]
-                val normalizedProbability = probability.coerceIn(0.0, 1.0)
-
-                // Introduce randomness
-                val randomValue = Random.nextFloat()
-
-                if (randomValue <= normalizedProbability) {
-                    // Create ActivityLog entry
-                    val activityLog = ActivityLog(
-                        userEmail = "user@pdiot.com",
-                        timeStamp = timestamp.format(dateFormatter),
-                        activity = activity
-                    )
-                    dataToInsert.add(activityLog)
-                }
-            }
-
-
-            // Insert data into the database
+            val dataToInsert = DemoActivityData.syntheticRecords()
             try {
                 activityHistoryManager.insertAll(dataToInsert)
                 Log.d("SyntheticData", "Inserted ${dataToInsert.size} synthetic activity logs with trend.")
