@@ -20,7 +20,7 @@ import com.specknet.pdiotapp.classification.ModelConfig.try2Normalization
 import com.specknet.pdiotapp.classification.SensorWindow
 import com.specknet.pdiotapp.classification.loadModelFile
 import com.specknet.pdiotapp.utils.Constants
-import com.specknet.pdiotapp.utils.RESpeckLiveData
+import com.specknet.pdiotapp.sensor.RESpeckLiveData
 import org.tensorflow.lite.Interpreter
 import java.io.IOException
 import java.time.Duration

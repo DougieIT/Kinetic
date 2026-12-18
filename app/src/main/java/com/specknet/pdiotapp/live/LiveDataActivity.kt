@@ -18,10 +18,10 @@ import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
 import com.github.mikephil.charting.interfaces.datasets.ILineDataSet
 import com.specknet.pdiotapp.R
-import com.specknet.pdiotapp.classification.MonitoringSession
+import com.specknet.pdiotapp.monitoring.MonitoringSession
 import com.specknet.pdiotapp.utils.Constants
-import com.specknet.pdiotapp.utils.RESpeckLiveData
-import com.specknet.pdiotapp.utils.ThingyLiveData
+import com.specknet.pdiotapp.sensor.RESpeckLiveData
+import com.specknet.pdiotapp.sensor.ThingyLiveData
 
 class LiveDataActivity : AppCompatActivity() {
     private val MAX_DATA_SET_SIZE = 200

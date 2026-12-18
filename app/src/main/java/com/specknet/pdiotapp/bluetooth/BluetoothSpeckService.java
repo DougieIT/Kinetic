@@ -30,14 +30,12 @@ import com.polidea.rxandroidble.RxBleConnection;
 import com.polidea.rxandroidble.RxBleDevice;
 import com.specknet.pdiotapp.MainActivity;
 import com.specknet.pdiotapp.R;
-import com.specknet.pdiotapp.classification.MonitoringClassifier;
+import com.specknet.pdiotapp.monitoring.MonitoringClassifier;
 import com.specknet.pdiotapp.database.AppDatabase;
 import com.specknet.pdiotapp.history.ActivityRepository;
 import com.specknet.pdiotapp.history.PredictionRecorder;
 import com.specknet.pdiotapp.utils.Constants;
-import com.specknet.pdiotapp.utils.RESpeckPacketHandler;
 import com.specknet.pdiotapp.utils.SpeckIntentFilters;
-import com.specknet.pdiotapp.utils.ThingyPacketHandler;
 import com.specknet.pdiotapp.utils.Utils;
 
 import java.util.Arrays;

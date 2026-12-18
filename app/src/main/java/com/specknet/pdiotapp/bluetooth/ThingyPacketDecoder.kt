@@ -1,6 +1,11 @@
-package com.specknet.pdiotapp.utils
+package com.specknet.pdiotapp.bluetooth
 
 import android.util.Log
+import com.specknet.pdiotapp.sensor.AccelerometerReading
+import com.specknet.pdiotapp.sensor.GyroscopeReading
+import com.specknet.pdiotapp.sensor.MagnetometerReading
+import com.specknet.pdiotapp.sensor.ThingyRawPacket
+import com.specknet.pdiotapp.utils.Utils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 

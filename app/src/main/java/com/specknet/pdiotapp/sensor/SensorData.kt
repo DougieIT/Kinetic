@@ -1,5 +1,7 @@
-package com.specknet.pdiotapp.utils
+package com.specknet.pdiotapp.sensor
 
+import com.specknet.pdiotapp.utils.Constants
+import com.specknet.pdiotapp.utils.CsvSerializable
 import java.io.Serializable
 
 open class TriaxialData(open val x: Float, open val y: Float, open val z: Float) :

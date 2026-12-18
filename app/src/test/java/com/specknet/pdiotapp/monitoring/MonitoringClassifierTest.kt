@@ -1,4 +1,4 @@
-package com.specknet.pdiotapp.classification
+package com.specknet.pdiotapp.monitoring
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

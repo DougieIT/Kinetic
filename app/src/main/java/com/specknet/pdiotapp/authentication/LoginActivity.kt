@@ -10,9 +10,10 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.gms.tasks.Task
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
+import com.specknet.pdiotapp.BuildConfig
 import com.specknet.pdiotapp.R
 import com.specknet.pdiotapp.SelectionActivity
-import com.specknet.pdiotapp.classification.MonitoringSession
+import com.specknet.pdiotapp.monitoring.MonitoringSession
 
 class LoginActivity : AppCompatActivity() {
     private lateinit var username: EditText
@@ -26,6 +27,10 @@ class LoginActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Log.d("loginpage", "loginpage")
         super.onCreate(savedInstanceState)
+        if (BuildConfig.DEBUG) {
+            openSelection(MonitoringSession.startDemo().email)
+            return
+        }
         setContentView(R.layout.activity_login)
         Log.d("UI FLOW:", "LOGIN")
 
@@ -76,6 +81,13 @@ class LoginActivity : AppCompatActivity() {
         observeLogin()
     }
 
+    private fun openSelection(email: String?) {
+        startActivity(Intent(this, SelectionActivity::class.java).apply {
+            putExtra("user_email", email)
+        })
+        finish()
+    }
+
     private fun observeLogin() {
         val login = pendingLogin ?: return
         signInButton.isEnabled = false
@@ -86,10 +98,7 @@ class LoginActivity : AppCompatActivity() {
             val user = if (task.isSuccessful) task.result.user else null
             if (user != null) {
                 user.email?.let { MonitoringSession.start(user.uid, it) }
-                startActivity(Intent(this, SelectionActivity::class.java).apply {
-                    putExtra("user_email", user.email)
-                })
-                finish()
+                openSelection(user.email)
             } else {
                 Log.e("FirebaseAuth", "signInWithEmail:failure", task.exception)
                 username.setText("")

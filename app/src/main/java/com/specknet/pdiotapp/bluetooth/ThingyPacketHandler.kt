@@ -1,8 +1,10 @@
-package com.specknet.pdiotapp.utils
+package com.specknet.pdiotapp.bluetooth
 
 import android.content.Intent
 import android.util.Log
-import com.specknet.pdiotapp.bluetooth.BluetoothSpeckService
+import com.specknet.pdiotapp.sensor.ThingyLiveData
+import com.specknet.pdiotapp.utils.Constants
+import com.specknet.pdiotapp.utils.Utils
 
 /**
  * This class processes new RESpeck packets which are passed from the SpeckBluetoothService.

@@ -1,5 +1,6 @@
-package com.specknet.pdiotapp.utils
+package com.specknet.pdiotapp.sensor
 
+import com.specknet.pdiotapp.utils.CsvSerializable
 import java.io.Serializable
 
 /**

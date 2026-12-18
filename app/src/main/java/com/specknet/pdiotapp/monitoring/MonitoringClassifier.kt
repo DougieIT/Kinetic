@@ -1,8 +1,14 @@
-package com.specknet.pdiotapp.classification
+package com.specknet.pdiotapp.monitoring
 
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.specknet.pdiotapp.classification.ActivityClassifier
+import com.specknet.pdiotapp.classification.ClassificationSession
+import com.specknet.pdiotapp.classification.InferenceWorker
+import com.specknet.pdiotapp.classification.ModelConfig
+import com.specknet.pdiotapp.classification.SensorWindow
+import com.specknet.pdiotapp.classification.loadModelFile
 import com.specknet.pdiotapp.history.PredictionRecorder
 import com.specknet.pdiotapp.utils.Constants
 import kotlinx.coroutines.CancellationException
